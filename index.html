@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="description" content="Building Occupancy Tracker - Find locations and view predicted building occupancy using Besttime API">
+    <title>Occupancy Tracker | Besttime API</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-6">
+        <!-- Header -->
+        <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
+            <div class="flex items-center">
+                <i class="fas fa-chart-line text-blue-500 text-3xl mr-3"></i>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Besttime Occupancy Tracker</h1>
+                    <p class="text-xs text-gray-500">Powered by Besttime API</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                <button id="installBtn" class="hidden bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition whitespace-nowrap">
+                    <i class="fas fa-download mr-2"></i> Install App
+                </button>
+                <button id="locationBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg transition whitespace-nowrap">
+                    <i class="fas fa-location-arrow mr-2"></i> My Location
+                </button>
+            </div>
+        </header>
+        
+        <!-- Search Bar -->
+        <div class="relative mb-6">
+            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                <i class="fas fa-search text-gray-400"></i>
+            </div>
+            <input id="searchInput" type="text" class="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500" 
+                   placeholder="Search for a venue or address..." autocomplete="off">
+            <div class="absolute inset-y-0 right-0 flex items-center pr-3">
+                <button id="searchBtn" class="text-blue-500 hover:text-blue-700 p-1">
+                    <i class="fas fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Map Container -->
+        <div class="mb-6">
+            <div id="map"></div>
+        </div>
+        
+        <!-- Occupancy Info -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 info-cards">
+            <!-- Current Location Card -->
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="flex items-center mb-2">
+                    <i class="fas fa-map-marker-alt text-blue-500 mr-2"></i>
+                    <h3 class="font-semibold text-gray-800">Current Venue</h3>
+                </div>
+                <p id="currentLocation" class="text-gray-600 text-sm">Search or click on the map</p>
+            </div>
+            
+            <!-- Occupancy Status Card -->
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="flex items-center mb-2">
+                    <i class="fas fa-users text-blue-500 mr-2"></i>
+                    <h3 class="font-semibold text-gray-800">Occupancy Status</h3>
+                </div>
+                <div id="occupancyStatus" class="flex items-center">
+                    <span class="text-gray-600 text-sm">No data available</span>
+                </div>
+            </div>
+            
+            <!-- Best/Worst Time Card -->
+            <div class="bg-white p-4 rounded-lg shadow">
+                <div class="flex items-center mb-2">
+                    <i class="fas fa-clock text-blue-500 mr-2"></i>
+                    <h3 class="font-semibold text-gray-800">Best & Worst Times</h3>
+                </div>
+                <div id="bestWorstTimes" class="text-gray-600 text-sm">
+                    Search a venue to see best times
+                </div>
+            </div>
+        </div>
+        
+        <!-- Time Slider -->
+        <div class="bg-white p-4 rounded-lg shadow mb-6">
+            <div class="flex items-center mb-4">
+                <i class="fas fa-clock text-blue-500 mr-2"></i>
+                <h3 class="font-semibold text-gray-800">Time Forecast</h3>
+            </div>
+            <div class="flex items-center space-x-4">
+                <input type="range" id="timeSlider" min="0" max="23" value="12" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                <span id="timeValue" class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium whitespace-nowrap">12:00 PM</span>
+            </div>
+            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                <span>12 AM</span>
+                <span>6 AM</span>
+                <span>12 PM</span>
+                <span>6 PM</span>
+                <span>11 PM</span>
+            </div>
+        </div>
+        
+        <!-- Saved Locations -->
+        <div class="bg-white p-4 rounded-lg shadow">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center">
+                    <i class="fas fa-bookmark text-blue-500 mr-2"></i>
+                    <h3 class="font-semibold text-gray-800">Saved Venues</h3>
+                </div>
+                <button id="addLocationBtn" class="text-blue-500 hover:text-blue-700 text-sm whitespace-nowrap">
+                    <i class="fas fa-plus mr-1"></i> Add Current
+                </button>
+            </div>
+            <div id="savedLocations" class="space-y-2">
+                <div class="text-center text-gray-500 py-4">
+                    <i class="fas fa-bookmark text-2xl mb-2 opacity-30"></i>
+                    <p>No saved venues yet</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Venue Info Modal -->
+    <div id="infoModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden p-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-gray-800" id="venueName">Venue Name</h3>
+                <button id="closeModalBtn" class="text-gray-500 hover:text-gray-700 p-1">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="mb-4">
+                <div class="flex items-center mb-2">
+                    <i class="fas fa-map-marker-alt text-blue-500 mr-2"></i>
+                    <span id="venueAddress" class="text-gray-700">123 Main St, City</span>
+                </div>
+                <div class="flex items-center mb-2">
+                    <i class="fas fa-users text-blue-500 mr-2"></i>
+                    <span class="text-gray-700">Current Occupancy: <span id="venueOccupancy" class="font-medium">Medium</span></span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mb-2">
+                    <div class="best-time-badge p-2 rounded-lg text-center">
+                        <div class="text-xs">Best Time</div>
+                        <div id="bestTime" class="font-bold">9:00 AM</div>
+                        <div id="bestTimeOccupancy" class="text-xs">Low occupancy</div>
+                    </div>
+                    <div class="worst-time-badge p-2 rounded-lg text-center">
+                        <div class="text-xs">Worst Time</div>
+                        <div id="worstTime" class="font-bold">6:00 PM</div>
+                        <div id="worstTimeOccupancy" class="text-xs">High occupancy</div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gray-100 p-4 rounded-lg mb-4">
+                <h4 class="font-semibold text-gray-800 mb-2">Occupancy Forecast</h4>
+                <div id="occupancyChart" class="h-48">
+                    <canvas id="chartCanvas" width="100%" height="100%"></canvas>
+                </div>
+            </div>
+            <div class="bg-gray-100 p-4 rounded-lg mb-4">
+                <h4 class="font-semibold text-gray-800 mb-2">Day Analysis</h4>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-white p-2 rounded">
+                        <div class="text-xs text-gray-500">Monday</div>
+                        <div id="monBusy" class="text-sm font-medium">Medium</div>
+                    </div>
+                    <div class="bg-white p-2 rounded">
+                        <div class="text-xs text-gray-500">Tuesday</div>
+                        <div id="tueBusy" class="text-sm font-medium">Medium</div>
+                    </div>
+                    <div class="bg-white p-2 rounded">
+                        <div class="text-xs text-gray-500">Wednesday</div>
+                        <div id="wedBusy" class="text-sm font-medium">Medium</div>
+                    </div>
+                    <div class="bg-white p-2 rounded">
+                        <div class="text-xs text-gray-500">Thursday</div>
+                        <div id="thuBusy" class="text-sm font-medium">Medium</div>
+                    </div>
+                    <div class="bg-white p-2 rounded">
+                        <div class="text-xs text-gray-500">Friday</div>
+                        <div id="friBusy" class="text-sm font-medium">Medium</div>
+                    </div>
+                    <div class="bg-white p-2 rounded">
+                        <div class="text-xs text-gray-500">Saturday</div>
+                        <div id="satBusy" class="text-sm font-medium">Medium</div>
+                    </div>
+                    <div class="bg-white p-2 rounded col-span-3">
+                        <div class="text-xs text-gray-500">Sunday</div>
+                        <div id="sunBusy" class="text-sm font-medium">Medium</div>
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end space-x-2">
+                <button id="saveVenueBtn" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
+                    <i class="fas fa-bookmark mr-2"></i> Save
+                </button>
+                <button id="directionsBtn" class="bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg transition">
+                    <i class="fas fa-directions mr-2"></i> Directions
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-lg flex flex-col items-center">
+            <div class="loading-spinner text-blue-500 text-4xl mb-4">
+                <i class="fas fa-spinner"></i>
+            </div>
+            <p class="text-gray-700">Loading data...</p>
+        </div>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
